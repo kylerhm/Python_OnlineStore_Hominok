@@ -54,6 +54,22 @@ OnlineStore/
 └── manage.py
 ```
 
+## Запуск через Docker
+
+```bash
+docker compose up --build
+```
+
+Сервер будет доступен по адресу http://localhost:8000
+
+### Создание суперпользователя
+
+```bash
+docker compose exec web python manage.py createsuperuser
+```
+
+## Локальный запуск
+
 ## Команды
 
 ### Импорт товаров

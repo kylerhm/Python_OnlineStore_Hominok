@@ -145,10 +145,10 @@ class UserLogoutTest(TestCase):
         """Проверка, что страница выхода загружается."""
         self.client.login(username="testuser", password="testpass123")
         response = self.client.post(reverse("users:logout"))
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 302)
 
     def test_logout_logs_user_out(self):
         """Проверка, что пользователь выходит."""
         self.client.login(username="testuser", password="testpass123")
         response = self.client.post(reverse("users:logout"))
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 302)

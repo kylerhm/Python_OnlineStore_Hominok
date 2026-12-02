@@ -14,7 +14,6 @@ build/
 
 # Django
 *.log
-manage.py
 static/
 media/
 

@@ -12,10 +12,13 @@
                 <h5 class="mb-0">Профиль</h5>
             </div>
             <div class="card-body">
+                <p><strong>Логин:</strong> {{ user.username }}</p>
                 <p><strong>Имя:</strong> {{ user.first_name }}</p>
                 <p><strong>Фамилия:</strong> {{ user.last_name }}</p>
-                <p><strong>Логин:</strong> {{ user.username }}</p>
+                <p><strong>Отчество:</strong> {{ user.middle_name|default:"—" }}</p>
                 <p><strong>Email:</strong> {{ user.email }}</p>
+                <p><strong>Телефон:</strong> {{ user.phone|default:"—" }}</p>
+                <p><strong>Адрес:</strong> {{ user.address|default:"—" }}</p>
             </div>
         </div>
     </div>

@@ -13,7 +13,7 @@
             <h5 class="mb-1">Заказ #{{ order.id }}</h5>
             <small>{{ order.created_at|date:"d.m.Y H:i" }}</small>
         </div>
-        <p class="mb-1">{{ order.full_name }} | {{ order.total_amount }} ₽</p>
+        <p class="mb-1">{{ order.last_name }} {{ order.first_name }}{% if order.middle_name %} {{ order.middle_name }}{% endif %} | {{ order.total_amount }} ₽</p>
         <small>
             <span class="badge bg-{% if order.status == 'delivered' %}success{% elif order.status == 'cancelled' %}danger{% else %}primary{% endif %}">
                 {{ order.get_status_display }}
@@ -25,6 +25,50 @@
 {% else %}
 <div class="alert alert-info">
     У вас пока нет заказов. <a href="{% url 'store:product_list' %}">Перейти в каталог</a>
+</div>
+{% endif %}
+
+{% if is_paginated %}
+<div class="d-flex justify-content-center mt-4">
+    <nav aria-label="Навигация по страницам">
+        <ul class="pagination">
+            {% if orders.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page=1">Первая</a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ orders.previous_page_number }}">Предыдущая</a>
+                </li>
+            {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link">Первая</span>
+                </li>
+                <li class="page-item disabled">
+                    <span class="page-link">Предыдущая</span>
+                </li>
+            {% endif %}
+
+            <li class="page-item active">
+                <span class="page-link">Страница {{ orders.number }} из {{ orders.paginator.num_pages }}</span>
+            </li>
+
+            {% if orders.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ orders.next_page_number }}>Следующая</a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ orders.paginator.num_pages }}>Последняя</a>
+                </li>
+            {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link">Следующая</span>
+                </li>
+                <li class="page-item disabled">
+                    <span class="page-link">Последняя</span>
+                </li>
+            {% endif %}
+        </ul>
+    </nav>
 </div>
 {% endif %}
 {% endblock %}

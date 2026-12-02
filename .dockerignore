@@ -12,7 +12,6 @@ static/
 __pycache__/
 *.sqlite3
 *.pyc
-migrations/
 *.egg-info/
 dist/
 build/

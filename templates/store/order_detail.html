@@ -13,8 +13,8 @@
             </div>
             <div class="card-body">
                 <p><strong>Дата:</strong> {{ order.created_at|date:"d.m.Y H:i" }}</p>
-                <p><strong>ФИО:</strong> {{ order.full_name }}</p>
-                <p><strong>Адрес:</strong> {{ order.address }}</p>
+                <p><strong>ФИО:</strong> {{ order.last_name }} {{ order.first_name }}{% if order.middle_name %} {{ order.middle_name }}{% endif %}</p>
+                <p><strong>Адрес:</strong> {{ order.address }}, {{ order.city }}{% if order.postal_code %}, {{ order.postal_code }}{% endif %}</p>
                 <p><strong>Email:</strong> {{ order.email }}</p>
                 {% if order.phone %}
                 <p><strong>Телефон:</strong> {{ order.phone }}</p>

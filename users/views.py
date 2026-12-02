@@ -4,6 +4,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
 from django.shortcuts import redirect, render
 
+from django_ratelimit.decorators import ratelimit
+
 from store.models import Order
 
 User = get_user_model()
@@ -27,12 +29,17 @@ def profile(request):
     return render(request, "users/profile.html", context)
 
 
+@ratelimit(key="ip", rate="5/m", method="POST", block=True)
 def register(request):
     """Регистрация нового пользователя."""
+    if getattr(request, "limited", False):
+        messages.error(request, "Слишком много попыток. Попробуйте позже.")
+        return redirect("users:register")
+
     if request.method == "POST":
         form = CustomUserCreationForm(request.POST)
         if form.is_valid():
-            user = form.save()
+            form.save()
             messages.success(request, "Регистрация успешна! Теперь вы можете войти.")
             return redirect("users:login")
     else:

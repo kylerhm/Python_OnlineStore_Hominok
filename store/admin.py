@@ -11,9 +11,10 @@ class CategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ["name", "price", "stock_quantity", "category", "created_at"]
+    list_display = ["name", "slug", "price", "stock_quantity", "category", "created_at"]
     list_filter = ["category", "created_at"]
     search_fields = ["name", "description"]
+    prepopulated_fields = {"slug": ("name",)}
     raw_id_fields = ["category"]
 
 
@@ -29,15 +30,17 @@ class CartItemAdmin(admin.ModelAdmin):
     raw_id_fields = ["cart", "product"]
 
 
+class OrderItemInline(admin.StackedInline):
+    model = OrderItem
+    extra = 0
+    readonly_fields = ["product", "quantity", "price"]
+    can_delete = False
+
+
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ["id", "user", "full_name", "status", "total_amount", "created_at"]
+    list_display = ["id", "user", "last_name", "first_name", "city", "status", "total_amount", "created_at"]
     list_filter = ["status", "created_at"]
-    search_fields = ["full_name", "email"]
+    search_fields = ["first_name", "last_name", "email"]
     raw_id_fields = ["user"]
-
-
-@admin.register(OrderItem)
-class OrderItemAdmin(admin.ModelAdmin):
-    list_display = ["order", "product", "quantity", "price"]
-    raw_id_fields = ["order", "product"]
+    inlines = [OrderItemInline]

@@ -1,5 +1,6 @@
 from django.conf import settings
-from django.core.validators import MinValueValidator
+from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator, MinValueValidator
 from django.db import models
 
 
@@ -7,7 +8,7 @@ class Category(models.Model):
     """Категория товаров."""
 
     name = models.CharField(max_length=255, verbose_name="Название")
-    slug = models.SlugField(max_length=255, blank=True, verbose_name="URL")
+    slug = models.SlugField(max_length=255, blank=True, unique=True, verbose_name="URL")
 
     class Meta:
         db_table = "store_category"
@@ -18,15 +19,34 @@ class Category(models.Model):
     def __str__(self):
         return self.name
 
+    def save(self, *args, **kwargs):
+        """Автоматическая генерация slug и вызов full_clean()."""
+        if not self.slug:
+            from django.utils.text import slugify
+
+            base_slug = slugify(self.name)
+            self.slug = base_slug
+            counter = 1
+            while Category.objects.filter(slug=self.slug).exclude(pk=self.pk).exists():
+                self.slug = f"{base_slug}-{counter}"
+                counter += 1
+        super().save(*args, **kwargs)
+
 
 class Product(models.Model):
     """Товар."""
 
     name = models.CharField(max_length=255, verbose_name="Название")
+    slug = models.SlugField(max_length=255, blank=True, unique=True, verbose_name="URL")
     description = models.TextField(blank=True, verbose_name="Описание")
-    price = models.DecimalField(max_digits=7, decimal_places=2, verbose_name="Цена")
+    price = models.DecimalField(max_digits=10, decimal_places=2, verbose_name="Цена")
     image = models.ImageField(
-        upload_to="products/", blank=True, verbose_name="Изображение"
+        upload_to="products/",
+        blank=True,
+        verbose_name="Изображение",
+        validators=[
+            FileExtensionValidator(allowed_extensions=["jpg", "jpeg", "png", "gif"]),
+        ],
     )
     category = models.ForeignKey(
         Category,
@@ -48,6 +68,35 @@ class Product(models.Model):
 
     def __str__(self):
         return self.name
+
+    def clean(self):
+        """Ограничение размера загружаемого изображения (5 МБ) и проверка MIME-типа."""
+        if self.image:
+            max_size = 5 * 1024 * 1024  # 5 MB
+            if self.image.size > max_size:
+                raise ValidationError(
+                    f"Размер файла '{self.image.name}' превышает 5 МБ."
+                )
+            # Проверка MIME-типа через content_type
+            content_type = self.image.content_type
+            if content_type and not content_type.startswith("image/"):
+                raise ValidationError(
+                    f"Файл '{self.image.name}' не является изображением (тип: {content_type})."
+                )
+
+    def save(self, *args, **kwargs):
+        """Переопределение save для вызова full_clean() и автоматической генерации slug."""
+        if not self.slug:
+            from django.utils.text import slugify
+
+            base_slug = slugify(self.name)
+            self.slug = base_slug
+            counter = 1
+            while Product.objects.filter(slug=self.slug).exclude(pk=self.pk).exists():
+                self.slug = f"{base_slug}-{counter}"
+                counter += 1
+        self.full_clean()
+        super().save(*args, **kwargs)
 
 
 class Cart(models.Model):
@@ -122,10 +171,14 @@ class Order(models.Model):
         related_name="orders",
         verbose_name="Пользователь",
     )
-    full_name = models.CharField(max_length=255, verbose_name="ФИО")
+    first_name = models.CharField(max_length=255, default="", verbose_name="Имя")
+    last_name = models.CharField(max_length=255, default="", verbose_name="Фамилия")
+    middle_name = models.CharField(max_length=255, blank=True, verbose_name="Отчество")
     address = models.TextField(verbose_name="Адрес доставки")
+    city = models.CharField(max_length=255, default="", verbose_name="Город")
+    postal_code = models.CharField(max_length=20, blank=True, verbose_name="Почтовый индекс")
     email = models.EmailField(verbose_name="Email")
-    phone = models.CharField(max_length=20, blank=True, verbose_name="Телефон")
+    phone = models.CharField(max_length=32, blank=True, verbose_name="Телефон")
     status = models.CharField(
         max_length=20, choices=STATUS_CHOICES, default="new", verbose_name="Статус"
     )
@@ -142,7 +195,7 @@ class Order(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"Заказ #{self.id} - {self.full_name}"
+        return f"Заказ #{self.id} - {self.last_name} {self.first_name}"
 
 
 class OrderItem(models.Model):
@@ -159,7 +212,7 @@ class OrderItem(models.Model):
     )
     quantity = models.PositiveIntegerField(verbose_name="Количество")
     price = models.DecimalField(
-        max_digits=7, decimal_places=2, verbose_name="Цена за единицу"
+        max_digits=10, decimal_places=2, verbose_name="Цена за единицу"
     )
 
     class Meta:

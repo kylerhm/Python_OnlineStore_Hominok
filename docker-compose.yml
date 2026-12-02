@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: onlinestore
       POSTGRES_USER: storeuser
-      POSTGRES_PASSWORD: secure_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secure_password}
     volumes:
       - postgres_data:/var/lib/postgresql/data/
     healthcheck:
@@ -18,9 +18,7 @@ services:
   web:
     build: .
     command: >
-      sh -c "python manage.py migrate &&
-             python manage.py collectstatic --no-input &&
-             python manage.py runserver 0.0.0.0:8000"
+      sh -c "python manage.py runserver 0.0.0.0:8000"
     volumes:
       - .:/app
     ports:
@@ -30,6 +28,13 @@ services:
         condition: service_healthy
     environment:
       - DJANGO_SETTINGS_MODULE=onlinestore.settings
+      - DATABASE_URL=postgresql://storeuser:${POSTGRES_PASSWORD:-secure_password}@db:5432/onlinestore
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
 
 volumes:
   postgres_data:

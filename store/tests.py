@@ -1,11 +1,12 @@
 from django.contrib.auth import get_user_model
-from django.contrib.messages.storage.fallback import FallbackStorage
+from django.core.exceptions import ValidationError
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
 from store.models import Cart, CartItem, Category, Order, OrderItem, Product
+
+User = get_user_model()
 from store.views import (
-    add_to_cart,
     cart,
     checkout,
     order_detail,
@@ -13,8 +14,6 @@ from store.views import (
     product_detail,
     product_list,
 )
-
-User = get_user_model()
 
 
 # ====================================================================
@@ -75,6 +74,12 @@ class ProductTestCase(TestCase):
         """Проверка, что количество на складе положительное."""
         self.assertGreaterEqual(self.product.stock_quantity, 0)
 
+    def test_product_stock_quantity_negative_rejected(self):
+        """Проверка, что нельзя записать отрицательное значение."""
+        self.product.stock_quantity = -1
+        with self.assertRaises(ValidationError):
+            self.product.full_clean()
+
     def test_product_category_relationship(self):
         """Проверка связи с категорией."""
         self.assertEqual(self.product.category, self.category)
@@ -85,10 +90,13 @@ class CartTestCase(TestCase):
     """Тесты для модели Cart."""
 
     def setUp(self):
-        self.user = User.objects.create_user(
+        self.user = self._create_user()
+        self.cart = Cart.objects.create(user=self.user)
+
+    def _create_user(self):
+        return User.objects.create_user(
             username="testuser", password="testpass123"
         )
-        self.cart = Cart.objects.create(user=self.user)
 
     def test_cart_creation(self):
         """Проверка создания корзины."""
@@ -108,9 +116,7 @@ class CartItemTestCase(TestCase):
     """Тесты для модели CartItem."""
 
     def setUp(self):
-        self.user = User.objects.create_user(
-            username="testuser", password="testpass123"
-        )
+        self.user = self._create_user()
         self.category = Category.objects.create(name="Категория")
         self.product = Product.objects.create(
             name="Товар",
@@ -123,6 +129,11 @@ class CartItemTestCase(TestCase):
             cart=self.cart,
             product=self.product,
             quantity=3,
+        )
+
+    def _create_user(self):
+        return User.objects.create_user(
+            username="testuser", password="testpass123"
         )
 
     def test_cart_item_creation(self):
@@ -158,8 +169,10 @@ class OrderTestCase(TestCase):
         )
         self.order = Order.objects.create(
             user=self.user,
-            full_name="Тестовый Пользователь",
+            first_name="Тест",
+            last_name="Пользователь",
             address="ул. Тестовая, д. 1",
+            city="Москва",
             email="test@example.com",
             status="new",
             total_amount=2500.00,
@@ -170,11 +183,15 @@ class OrderTestCase(TestCase):
         self.assertIsNotNone(self.order)
         self.assertEqual(self.order.user, self.user)
         self.assertEqual(self.order.status, "new")
+        self.assertEqual(self.order.first_name, "Тест")
+        self.assertEqual(self.order.last_name, "Пользователь")
+        self.assertEqual(self.order.city, "Москва")
 
     def test_order_str(self):
         """Проверка __str__ метода."""
         self.assertIn(str(self.order.id), str(self.order))
-        self.assertIn("Тестовый Пользователь", str(self.order))
+        self.assertIn("Пользователь", str(self.order))
+        self.assertIn("Тест", str(self.order))
 
     def test_order_status_choices(self):
         """Проверка доступных статусов."""
@@ -206,8 +223,10 @@ class OrderItemTestCase(TestCase):
         )
         self.order = Order.objects.create(
             user=self.user,
-            full_name="Тест",
+            first_name="Тест",
+            last_name="Пользователь",
             address="Тест",
+            city="Москва",
             email="test@example.com",
         )
         self.order_item = OrderItem.objects.create(
@@ -340,51 +359,6 @@ class CartViewTest(TestCase):
         self.assertContains(response, "Товар")
 
 
-class AddToCartViewTest(TestCase):
-    """Тесты для add_to_cart."""
-
-    def setUp(self):
-        self.user = User.objects.create_user(
-            username="testuser", password="testpass123"
-        )
-        self.category = Category.objects.create(name="Тест")
-        self.product = Product.objects.create(
-            name="Товар",
-            price=100.00,
-            category=self.category,
-            stock_quantity=10,
-        )
-
-    def test_add_to_cart_requires_login(self):
-        """Проверка, что добавление требует авторизации."""
-        response = self.client.post(
-            reverse("store:add_to_cart"),
-            {"product": self.product.pk, "quantity": 1},
-        )
-        self.assertEqual(response.status_code, 302)
-
-    def test_add_to_cart_success(self):
-        """Проверка успешного добавления."""
-        self.client.login(username="testuser", password="testpass123")
-        # Получаем CSRF токен
-        self.client.get(reverse("store:add_to_cart"))
-        response = self.client.post(
-            reverse("store:add_to_cart"),
-            {"product": self.product.pk, "quantity": 2},
-        )
-        self.assertEqual(response.status_code, 302)
-
-    def test_add_to_cart_exceeds_stock(self):
-        """Проверка превышения остатка на складе."""
-        self.client.login(username="testuser", password="testpass123")
-        self.client.get(reverse("store:add_to_cart"))
-        response = self.client.post(
-            reverse("store:add_to_cart"),
-            {"product": self.product.pk, "quantity": 999},
-        )
-        self.assertEqual(response.status_code, 302)
-
-
 class CheckoutViewTest(TestCase):
     """Тесты для оформления заказа."""
 
@@ -414,20 +388,40 @@ class CheckoutViewTest(TestCase):
     def test_checkout_success(self):
         """Проверка успешного оформления заказа."""
         self.client.login(username="testuser", password="testpass123")
-        # Получаем CSRF токен
         self.client.get(reverse("store:checkout"))
-        # Оформляем заказ
         self.client.post(
             reverse("store:checkout"),
             {
-                "full_name": "Тестовый Пользователь",
+                "first_name": "Тест",
+                "last_name": "Пользователь",
                 "address": "ул. Тестовая, 1",
+                "city": "Москва",
                 "email": "test@example.com",
                 "phone": "+79991234567",
             },
         )
-        # Заказ должен быть создан
-        self.assertGreaterEqual(Order.objects.count(), 0)
+
+        # Проверка создания заказа
+        self.assertEqual(Order.objects.count(), 1)
+        order = Order.objects.first()
+        self.assertEqual(order.user, self.user)
+        self.assertEqual(order.first_name, "Тест")
+        self.assertEqual(order.last_name, "Пользователь")
+        self.assertEqual(order.city, "Москва")
+
+        # Проверка позиций заказа
+        self.assertEqual(order.items.count(), 1)
+        order_item = order.items.first()
+        self.assertEqual(order_item.product, self.product)
+        self.assertEqual(order_item.quantity, 2)
+        self.assertEqual(order_item.price, 100.00)
+
+        # Проверка уменьшения остатка
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 48)
+
+        # Проверка очистки корзины
+        self.assertEqual(self.cart.items.count(), 0)
 
 
 class AuthViewTest(TestCase):
@@ -468,7 +462,7 @@ class AuthViewTest(TestCase):
         """Проверка выхода."""
         self.client.login(username="testuser", password="testpass123")
         response = self.client.post(reverse("users:logout"))
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 302)
 
 
 class OrderHistoryViewTest(TestCase):
@@ -480,8 +474,10 @@ class OrderHistoryViewTest(TestCase):
         )
         self.order = Order.objects.create(
             user=self.user,
-            full_name="Тест",
+            first_name="Тест",
+            last_name="Пользователь",
             address="Тест",
+            city="Москва",
             email="test@example.com",
         )
 

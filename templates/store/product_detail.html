@@ -36,9 +36,10 @@
         <hr>
 
         {% if product.stock_quantity > 0 and user.is_authenticated %}
-            <a href="{% url 'store:add_to_cart' %}?product={{ product.pk }}" class="btn btn-success btn-lg">
-                Добавить в корзину
-            </a>
+            <form method="post" action="{% url 'store:add_to_cart_from_link' product.pk %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-success btn-lg">Добавить в корзину</button>
+            </form>
             <a href="{% url 'store:product_list' %}" class="btn btn-outline-secondary btn-lg">
                 Назад в каталог
             </a>
