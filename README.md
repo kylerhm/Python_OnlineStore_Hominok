@@ -57,6 +57,8 @@ OnlineStore/
 ## Запуск через Docker
 
 ```bash
+# 1. Запустите контейнеры (пароль задаётся через переменную)
+export POSTGRES_PASSWORD=your_secure_password
 docker compose up --build
 ```
 
@@ -68,7 +70,29 @@ docker compose up --build
 docker compose exec web python manage.py createsuperuser
 ```
 
+### Загрузка демо-данных
+
+```bash
+docker compose exec web python manage.py load_demo_data
+```
+
 ## Локальный запуск
+
+```bash
+# 1. Создайте .env на основе .env.example
+cp .env.example .env
+
+# 2. Настройте переменные в .env (DB_PASSWORD, SECRET_KEY и т.д.)
+
+# 3. Примените миграции
+python manage.py migrate
+
+# 4. Создайте суперпользователя
+python manage.py createsuperuser
+
+# 5. Запустите сервер
+python manage.py runserver
+```
 
 ## Команды
 
